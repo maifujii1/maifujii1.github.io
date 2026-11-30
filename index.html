@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MAI FUJII — DWG MF-2030</title>
+<meta name="description" content="Mai Fujii — Electrical & Computer Engineering + PEY Co-op at the University of Toronto." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --paper:#e9f1fb; --paper2:#dfeaf8; --white:#f8fbff;
+  --ink:#0a1f3d; --ink2:#41587a; --mute:#7f93b2;
+  --blue:#1f5eff; --blue2:#6f9bff; --line:rgba(10,31,61,.16); --grid:rgba(31,94,255,.075);
+  --red:#ff4a2b;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --sans:'Archivo',system-ui,sans-serif;
+  --serif:'Instrument Serif',Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);color:var(--ink);background:var(--paper);overflow-x:hidden;-webkit-font-smoothing:antialiased;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+  linear-gradient(rgba(31,94,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(31,94,255,.035) 1px,transparent 1px);
+  background-size:120px 120px,120px 120px,24px 24px,24px 24px}
+@media (hover:hover) and (pointer:fine){ body{cursor:crosshair} a,button,.pin,.rev-row,.sw{cursor:pointer} }
+a{color:inherit;text-decoration:none}
+::selection{background:var(--blue);color:#fff}
+.mono{font-family:var(--mono)}
+button{font:inherit;color:inherit;background:none;border:0}
+
+/* ---------- drawing frame ---------- */
+.frame{position:fixed;inset:10px;border:1px solid var(--ink);pointer-events:none;z-index:40}
+.frame::before{content:'';position:absolute;inset:6px;border:1px solid var(--line)}
+.zones{position:fixed;top:10px;bottom:10px;width:16px;display:flex;flex-direction:column;justify-content:space-around;align-items:center;font-family:var(--mono);font-size:9px;color:var(--mute);pointer-events:none;z-index:41}
+.zones.l{left:10px}.zones.r{right:10px}
+.zones span{display:block}
+#loader{position:fixed;inset:0;z-index:100;background:var(--paper);display:grid;place-items:center;transition:opacity .6s .1s,visibility .7s}
+#loader.done{opacity:0;visibility:hidden}
+#loader svg{width:260px;overflow:visible}
+#loader rect{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:1;animation:plot 1.1s ease forwards}
+#loader text{font-family:var(--mono);font-size:10px;fill:var(--ink2);letter-spacing:.15em}
+@keyframes plot{to{stroke-dashoffset:0}}
+
+/* ---------- top bar ---------- */
+header{position:fixed;top:17px;left:17px;right:17px;height:44px;z-index:45;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--line);background:rgba(233,241,251,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:var(--mono);font-size:11.5px;letter-spacing:.06em}
+header .id b{font-weight:600}
+header nav{display:flex;gap:2px}
+header nav a{padding:6px 10px;color:var(--ink2);position:relative;transition:color .2s}
+header nav a i{font-style:normal;color:var(--mute);margin-right:5px}
+header nav a:hover,header nav a.on{color:var(--ink)}
+header nav a.on::after{content:'';position:absolute;left:10px;right:10px;bottom:-12px;height:2px;background:var(--blue)}
+header .clk{color:var(--ink2)}
+#bar{position:fixed;top:61px;left:17px;height:1px;background:var(--blue);z-index:46;width:0}
+
+/* ---------- title block ---------- */
+.tblock{position:fixed;right:17px;bottom:17px;z-index:45;background:var(--white);border:1px solid var(--ink);font-family:var(--mono);font-size:10px;display:grid;grid-template-columns:auto auto;min-width:250px}
+.tblock div{padding:5px 9px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tblock div:nth-child(2n){border-right:0}
+.tblock div:nth-last-child(-n+2){border-bottom:0}
+.tblock small{display:block;color:var(--mute);font-size:8px;letter-spacing:.1em}
+.tblock b{font-weight:600;letter-spacing:.04em}
+#tbTitle{color:var(--blue)}
+
+/* ---------- crosshair ---------- */
+#xh,#yh{position:fixed;background:var(--blue);opacity:.22;pointer-events:none;z-index:39}
+#xh{left:0;right:0;height:1px;top:-10px}#yh{top:0;bottom:0;width:1px;left:-10px}
+#coord{position:fixed;z-index:60;pointer-events:none;font-family:var(--mono);font-size:10px;color:var(--blue);background:var(--white);border:1px solid var(--blue);padding:2px 6px;transform:translate(14px,14px);white-space:nowrap;opacity:0;transition:opacity .2s}
+@media not ((hover:hover) and (pointer:fine)){#xh,#yh,#coord{display:none}}
+
+/* ---------- shared ---------- */
+.sheet{position:relative;padding:130px 64px 90px;max-width:1360px;margin:0 auto}
+.sh-head{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:18px;margin-bottom:46px}
+.sh-head .no{font-family:var(--mono);font-size:12px;color:var(--blue);border:1px solid var(--blue);padding:4px 8px}
+.sh-head h2{font-weight:800;font-stretch:118%;font-size:clamp(34px,5.4vw,74px);line-height:.9;letter-spacing:-.02em;text-transform:uppercase}
+.sh-head h2 em{font-family:var(--serif);font-style:italic;font-weight:400;font-stretch:100%;text-transform:none;letter-spacing:0;color:var(--blue)}
+.sh-head .note{font-family:var(--mono);font-size:11px;color:var(--ink2);text-align:right;max-width:240px;line-height:1.5}
+.rule{height:1px;background:var(--ink);margin-bottom:6px;position:relative}
+.rule::before,.rule::after{content:'';position:absolute;top:-4px;width:1px;height:9px;background:var(--ink)}
+.rule::before{left:0}.rule::after{right:0}
+.reveal{opacity:0;transform:translateY(30px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+.tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;border:1px solid var(--line);padding:3px 7px;color:var(--ink2);background:var(--white)}
+
+/* ---------- 01 cover ---------- */
+#cover{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding-top:110px;padding-bottom:110px}
+#sig{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.status{font-family:var(--mono);font-size:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;position:relative}
+.status .led{width:9px;height:9px;border-radius:50%;background:#19c26b;box-shadow:0 0 0 3px rgba(25,194,107,.2);animation:blink 1.6s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+.dim{position:relative;margin:34px 0 4px;height:24px;font-family:var(--mono);font-size:11px;color:var(--blue)}
+.dim .ln{position:absolute;left:0;right:0;top:11px;height:1px;background:var(--blue);transform-origin:left;transform:scaleX(0);transition:transform 1.4s cubic-bezier(.6,0,.2,1) .9s}
+.dim .ln::before,.dim .ln::after{content:'';position:absolute;top:-4px;border:4px solid transparent}
+.dim .ln::before{left:0;border-right-color:var(--blue);border-left:0}
+.dim .ln::after{right:0;border-left-color:var(--blue);border-right:0}
+.dim .ext{position:absolute;top:0;width:1px;height:40px;background:var(--blue);opacity:.5}
+.dim span{position:absolute;top:2px;background:var(--paper);padding:0 10px;opacity:0;transition:opacity .6s 1.9s}
+.dim span.a{left:12%}.dim span.b{left:50%;transform:translateX(-50%)}.dim span.c{right:12%}
+body.ready .dim .ln{transform:scaleX(1)} body.ready .dim span{opacity:1}
+.name{font-weight:900;font-stretch:125%;font-size:clamp(64px,15.5vw,236px);line-height:.82;letter-spacing:-.035em;text-transform:uppercase;white-space:nowrap;user-select:none;position:relative}
+.name .w{display:inline-block}
+.name .ch{display:inline-block;transform:translateY(105%);opacity:0;transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .5s,color .25s,-webkit-text-stroke .25s}
+body.ready .name .ch{transform:none;opacity:1}
+.name .ch:hover,.name .ch.wire{color:transparent;-webkit-text-stroke:2px var(--blue)}
+.name .ch.wire{transition-delay:0s!important}
+.kana{position:absolute;right:52px;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;font-size:15px;letter-spacing:.5em;color:var(--ink2);font-family:var(--sans)}
+.callouts{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:40px;position:relative}
+.co{position:relative;padding-top:22px;font-size:15px;line-height:1.45;color:var(--ink2);opacity:0;transform:translateY(10px);transition:.7s}
+body.ready .co{opacity:1;transform:none}
+.co::before{content:'';position:absolute;top:-30px;left:0;width:1px;height:46px;background:var(--ink)}
+.co::after{content:'';position:absolute;top:-34px;left:-3px;width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.co b{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--blue);font-weight:500;margin-bottom:4px}
+.co strong{color:var(--ink);font-weight:600}
+.hint{position:absolute;left:64px;bottom:40px;font-family:var(--mono);font-size:11px;color:var(--ink2);display:flex;align-items:center;gap:10px}
+.hint i{display:block;width:40px;height:1px;background:var(--ink);position:relative;overflow:hidden}
+.hint i::after{content:'';position:absolute;inset:0;background:var(--blue);animation:sweep 1.6s infinite}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+
+/* ---------- 02 assembly ---------- */
+#assembly{height:560vh;max-width:none;padding:0}
+.stage{position:sticky;top:0;height:100vh;display:grid;grid-template-columns:minmax(280px,400px) 1fr;gap:48px;align-items:center;max-width:1360px;margin:0 auto;padding:90px 64px 60px}
+.steps-hd{font-family:var(--mono);font-size:11px;color:var(--ink2);letter-spacing:.1em;display:flex;justify-content:space-between;border-bottom:1px solid var(--ink);padding-bottom:8px}
+.steps{position:relative;height:300px;margin-top:22px}
+.step{position:absolute;inset:0;opacity:0;transform:translateX(-14px);transition:opacity .4s,transform .4s;pointer-events:none}
+.step.show{opacity:1;transform:none;pointer-events:auto}
+.step .n{font-weight:900;font-stretch:125%;font-size:72px;line-height:1;color:transparent;-webkit-text-stroke:1.5px var(--blue)}
+.step h3{font-weight:800;font-stretch:112%;font-size:28px;text-transform:uppercase;margin:8px 0 10px;letter-spacing:-.01em}
+.step p{color:var(--ink2);line-height:1.6;font-size:15.5px}
+.step .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.steplist{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:20px}
+.steplist i{height:6px;border:1px solid var(--ink);transition:background .3s}
+.steplist i.on{background:var(--ink)}
+.boardwrap{perspective:1500px;display:flex;justify-content:center;position:relative}
+.boardwrap .cap{position:absolute;bottom:-34px;left:0;right:0;text-align:center;font-family:var(--mono);font-size:11px;color:var(--ink2)}
+#pcb{width:100%;max-width:760px;height:auto;transition:transform .3s ease-out;filter:drop-shadow(0 34px 34px rgba(10,31,61,.2))}
+#pcb .trace{fill:none;stroke:#8db4f7;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+#pcb .pulse{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-dasharray:.04 .96;stroke-dashoffset:1;opacity:0}
+#pcb.on .pulse{opacity:1;animation:flow 2.4s linear infinite}
+#pcb.on .trace{stroke:#a9c8ff}
+@keyframes flow{to{stroke-dashoffset:0}}
+#pcb .pad{fill:#d9a743}
+#pcb .silk{fill:none;stroke:#fff;stroke-width:1.2}
+#pcb text{font-family:var(--mono);fill:#fff;font-size:9px;letter-spacing:.08em}
+#pcb .part{transform-box:fill-box;transform-origin:center}
+#pcb #ghost *{fill:none!important;stroke:var(--blue)!important;stroke-width:1!important;stroke-dasharray:3 3;filter:none!important}
+#pcb #ghost text{display:none}
+#pcb #ghostboard{fill:none;stroke:var(--blue);stroke-width:1.2;stroke-dasharray:6 5}
+#pcb .seg{fill:#1c2c47;transition:fill .15s}
+#pcb .seg.lit{fill:var(--red);filter:drop-shadow(0 0 3px var(--red))}
+#pcb .led{fill:#4a1a14;transition:fill .2s}
+#pcb .led.lit{fill:var(--red);filter:drop-shadow(0 0 6px var(--red))}
+#pcb .knob{transition:transform .2s}
+#pcb .sw.up .knob{transform:translateY(-18px)}
+#pcb.on .sw:hover rect:first-child{stroke:#fff;stroke-width:2}
+.swhint{font-family:var(--mono);font-size:12px;color:var(--red);margin-top:14px;opacity:0;transition:opacity .4s}
+.swhint.show{opacity:1;animation:blink 1.2s steps(2) 3}
+
+/* ---------- 03 pinout ---------- */
+.pinout{display:grid;grid-template-columns:1fr minmax(260px,380px) 1fr;align-items:stretch;gap:0;max-width:1100px;margin:0 auto}
+.pcol{display:flex;flex-direction:column;justify-content:space-between;padding:22px 0}
+.pin{display:grid;align-items:center;gap:10px;padding:5px 0;position:relative;font-family:var(--mono);font-size:12.5px}
+.pcol.l .pin{grid-template-columns:1fr auto 46px;text-align:right}
+.pcol.r .pin{grid-template-columns:46px auto 1fr}
+.pin .leg{height:10px;border:1px solid var(--ink);background:linear-gradient(90deg,#c9d3e0,#eef2f8,#c9d3e0);transition:.2s}
+.pin .num{font-size:10px;color:var(--mute);min-width:16px;text-align:center}
+.pin .lab{color:var(--ink);letter-spacing:.04em;transition:color .2s}
+.pin .lab small{color:var(--mute);font-size:10.5px;margin:0 6px}
+.pin:hover .lab,.pin.act .lab{color:var(--blue)}
+.pin:hover .leg,.pin.act .leg{background:var(--blue);border-color:var(--blue);box-shadow:0 0 12px rgba(31,94,255,.6)}
+.pin.link .lab::after{content:' ↗';color:var(--blue)}
+.icbody{background:#0d1a2e;border-radius:6px;position:relative;padding:34px 28px;display:flex;flex-direction:column;justify-content:space-between;color:#cfe0ff;box-shadow:inset 0 0 0 1px #24385a,0 30px 50px rgba(10,31,61,.25);min-height:520px}
+.icbody::before{content:'';position:absolute;top:16px;left:16px;width:12px;height:12px;border-radius:50%;background:#1c2c47}
+.icbody .pn{font-family:var(--mono);font-size:11px;color:#6c84ad;letter-spacing:.12em;text-align:right}
+.icbody .big{font-weight:900;font-stretch:125%;font-size:44px;line-height:.9;color:#fff;margin-top:8px;text-align:right}
+.lcd{background:#0a2a5c;border:1px solid #2f5ea8;border-radius:4px;padding:16px;min-height:170px;font-family:var(--mono);box-shadow:inset 0 0 30px rgba(31,94,255,.35)}
+.lcd .k{font-size:10.5px;color:#7fa8ff;letter-spacing:.12em}
+.lcd .v{font-size:19px;color:#fff;margin:8px 0 8px;line-height:1.3;font-family:var(--sans);font-weight:700;font-stretch:110%}
+.lcd .d{font-size:12px;color:#b6ccf2;line-height:1.55}
+.lcd .cur::after{content:'▍';animation:blink 1s steps(2) infinite;color:#7fa8ff}
+.icbody .foot{font-family:var(--mono);font-size:10px;color:#6c84ad;display:flex;justify-content:space-between}
+
+/* ---------- 04 applications ---------- */
+.app{display:grid;grid-template-columns:1fr 1.1fr;gap:56px;padding:56px 0;border-top:1px solid var(--ink);align-items:start}
+.app:nth-of-type(even) .viz{order:-1}
+.app .fig{font-family:var(--mono);font-size:11px;color:var(--blue);letter-spacing:.1em}
+.app h3{font-weight:900;font-stretch:122%;font-size:clamp(34px,4.4vw,60px);line-height:.92;text-transform:uppercase;letter-spacing:-.02em;margin:10px 0 6px}
+.app .sub{font-family:var(--serif);font-style:italic;font-size:22px;color:var(--ink2);margin-bottom:18px}
+.app ul{list-style:none;margin:0 0 20px}
+.app li{position:relative;padding:9px 0 9px 26px;border-bottom:1px dashed var(--line);color:var(--ink2);line-height:1.55;font-size:15px}
+.app li::before{content:attr(data-n);position:absolute;left:0;top:10px;font-family:var(--mono);font-size:10px;color:var(--blue)}
+.app li b{color:var(--ink);font-weight:600}
+.app .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
+.btn{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:11px 16px;border:1px solid var(--ink);background:var(--white);transition:.2s;position:relative}
+.btn:hover{background:var(--ink);color:#fff;transform:translate(-3px,-3px);box-shadow:3px 3px 0 var(--blue)}
+.btn.solid{background:var(--ink);color:#fff}
+.btn.solid:hover{background:var(--blue);border-color:var(--blue);box-shadow:3px 3px 0 var(--ink)}
+.viz{border:1px solid var(--ink);background:var(--white);position:relative}
+.viz .vh{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;padding:8px 12px;border-bottom:1px solid var(--ink);color:var(--ink2);gap:10px;flex-wrap:wrap}
+.viz .vh b{color:var(--ink);font-weight:600}
+.viz .vb{padding:18px}
+.viz::after{content:'';position:absolute;right:-8px;bottom:-8px;left:8px;top:8px;border:1px solid var(--line);z-index:-1}
+/* game */
+#tiles{display:block;margin:0 auto;background:#0d1a2e;max-width:100%;touch-action:none}
+.gctl{display:flex;justify-content:center;gap:10px;margin-top:14px}
+/* medicue */
+.mq{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.tablet{background:#0d1a2e;border-radius:18px;padding:16px;color:#fff;display:flex;flex-direction:column;gap:12px;min-height:260px}
+.tablet .q{font-weight:700;font-stretch:108%;font-size:19px;line-height:1.25;flex:1}
+.tablet .qs{font-family:var(--mono);font-size:10px;color:#7fa8ff;letter-spacing:.1em}
+.tablet .yn{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tablet .yn button{padding:16px;border-radius:12px;font-weight:800;font-size:18px;font-stretch:110%;transition:transform .1s}
+.tablet .yn button:active{transform:scale(.96)}
+.tablet .yes{background:#19c26b;color:#06301b}.tablet .no{background:#ff6b57;color:#3a0d06}
+.tablet .res{font-size:22px;font-weight:800;font-stretch:115%;color:#19c26b}
+.bars{display:flex;flex-direction:column;gap:10px;justify-content:center;font-family:var(--mono);font-size:11.5px}
+.brow{display:grid;grid-template-columns:86px 1fr 40px;gap:8px;align-items:center}
+.brow .t{height:14px;border:1px solid var(--ink);position:relative;overflow:hidden}
+.brow .t i{position:absolute;inset:0;right:auto;background:var(--blue);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.brow.top .t i{background:var(--red)}
+.brow span:last-child{text-align:right}
+/* energy */
+#energy{width:100%;height:220px;display:block}
+.meters{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--ink)}
+.meters div{padding:12px;border-right:1px solid var(--line);font-family:var(--mono)}
+.meters div:last-child{border-right:0}
+.meters small{display:block;font-size:9.5px;color:var(--mute);letter-spacing:.1em}
+.meters b{font-size:22px;font-weight:600}
+.toggle{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em}
+.toggle .sw2{width:34px;height:18px;border:1px solid var(--ink);position:relative;background:var(--paper)}
+.toggle .sw2::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;background:var(--ink);transition:.2s}
+.toggle.on .sw2{background:var(--blue);border-color:var(--blue)}
+.toggle.on .sw2::after{left:18px;background:#fff}
+/* terminal */
+.term{background:#0d1a2e;color:#cfe0ff;font-family:var(--mono);font-size:12.5px;line-height:1.65;padding:18px;min-height:300px;white-space:pre;overflow-x:auto}
+.term .p{color:#7fa8ff}.term .ok{color:#19c26b}.term .low{color:var(--red);font-weight:600}.term .dim2{color:#6c84ad}
+
+/* ---------- 05 revisions ---------- */
+.revs{border:1px solid var(--ink);background:var(--white)}
+.rev-h,.rev-row .top{display:grid;grid-template-columns:70px 160px 1fr 210px 40px;align-items:center}
+.rev-h{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--ink2);border-bottom:1px solid var(--ink);background:var(--paper2)}
+.rev-h div,.rev-row .top>div{padding:12px 14px;border-right:1px solid var(--line)}
+.rev-h div:last-child,.rev-row .top>div:last-child{border-right:0}
+.rev-row{border-bottom:1px solid var(--line);transition:background .2s}
+.rev-row:last-child{border-bottom:0}
+.rev-row:hover{background:#eef4fd}
+.rev-row .r{font-weight:900;font-stretch:125%;font-size:22px;color:var(--blue)}
+.rev-row .dt{font-family:var(--mono);font-size:11.5px;color:var(--ink2)}
+.rev-row .t1{font-weight:700;font-stretch:108%;font-size:17px}
+.rev-row .t2{font-size:13.5px;color:var(--ink2);margin-top:2px}
+.rev-row .org{font-family:var(--mono);font-size:11px;color:var(--ink2)}
+.rev-row .pl{font-family:var(--mono);font-size:18px;text-align:center;transition:transform .3s}
+.rev-row.open .pl{transform:rotate(45deg);color:var(--blue)}
+.rev-row .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s ease}
+.rev-row.open .body{grid-template-rows:1fr}
+.rev-row .body>div{overflow:hidden}
+.rev-row ul{list-style:none;padding:0 54px 20px 244px}
+.rev-row li{padding:6px 0 6px 18px;position:relative;color:var(--ink2);font-size:14.5px;line-height:1.55}
+.rev-row li::before{content:'→';position:absolute;left:0;color:var(--blue);font-family:var(--mono);font-size:12px;top:7px}
+
+/* ---------- 06 contact ---------- */
+#contact{min-height:90vh;display:flex;flex-direction:column;justify-content:center}
+.big-mail{font-weight:900;font-stretch:118%;font-size:clamp(28px,6.4vw,96px);letter-spacing:-.03em;line-height:1;display:inline-block;position:relative;margin:14px 0 30px;word-break:break-all}
+.big-mail::after{content:'';position:absolute;left:0;right:0;bottom:-6px;height:4px;background:var(--blue);transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.6,0,.2,1)}
+.big-mail:hover::after{transform:scaleX(1)}
+.big-mail:hover{color:var(--blue)}
+.order{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--ink);background:var(--white);margin-top:10px}
+.order a{padding:20px;border-right:1px solid var(--ink);font-family:var(--mono);font-size:12px;transition:.2s;display:flex;justify-content:space-between;align-items:center}
+.order a:last-child{border-right:0}
+.order a small{display:block;color:var(--mute);font-size:9.5px;letter-spacing:.12em;margin-bottom:6px}
+.order a:hover{background:var(--ink);color:#fff}
+.order a:hover small{color:var(--blue2)}
+footer{font-family:var(--mono);font-size:11px;color:var(--ink2);padding:40px 300px 90px 64px;max-width:1360px;margin:0 auto;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font-family:var(--mono);font-size:12px;padding:10px 16px;opacity:0;transition:.3s;z-index:90;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- responsive ---------- */
+@media (max-width:980px){
+  header nav a i{display:none}
+  .sheet{padding:110px 28px 70px}
+  .tblock{display:none}
+  footer{padding:40px 28px 60px}
+  .kana{display:none}
+  .callouts{grid-template-columns:1fr 1fr;row-gap:44px}
+  .sh-head{grid-template-columns:auto 1fr}
+  .sh-head .note{display:none}
+  .stage{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:80px 24px 30px;gap:10px;align-content:start}
+  .steps{height:200px}.step .n{font-size:44px}.step h3{font-size:21px}.step p{font-size:14px}
+  .app{grid-template-columns:1fr;gap:28px}
+  .app:nth-of-type(even) .viz{order:0}
+  .pinout{grid-template-columns:1fr;gap:10px}
+  .icbody{order:-1;min-height:360px}
+  .pcol{padding:0}
+  .pcol.l .pin,.pcol.r .pin{grid-template-columns:30px auto 1fr;text-align:left}
+  .pcol.l .pin .leg{order:-1}
+  .rev-h{display:none}
+  .rev-row .top{grid-template-columns:56px 1fr 34px}
+  .rev-row .dt,.rev-row .org{display:none}
+  .rev-row ul{padding:0 20px 18px 70px}
+  .order{grid-template-columns:1fr 1fr}
+  .order a:nth-child(2){border-right:0}.order a:nth-child(-n+2){border-bottom:1px solid var(--ink)}
+  .mq{grid-template-columns:1fr}
+  .hint{left:28px}
+}
+@media (max-width:640px){
+  header{padding:0 10px}header .id,header .clk{display:none}header nav{width:100%;justify-content:space-between}header nav a{padding:6px 4px;font-size:10.5px}
+  .zones{display:none}.frame{inset:6px}
+  .callouts{grid-template-columns:1fr}
+  .dim span.b,.hint{display:none}
+  .steps{height:230px}.steplist{margin-top:0}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<div id="loader"><svg viewBox="0 0 260 120"><rect x="1" y="1" width="258" height="118" pathLength="1"/><text x="130" y="56" text-anchor="middle">PLOTTING DWG MF-2030</text><text x="130" y="76" text-anchor="middle" id="ldpct">000%</text></svg></div>
+<div class="frame"></div>
+<div class="zones l"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
+<div class="zones r"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
+<div id="xh"></div><div id="yh"></div><div id="coord"></div>
+
+<header>
+  <div class="id"><b>MF-2030</b> / MAI FUJII</div>
+  <nav>
+    <a href="#cover"><i>01</i>Cover</a>
+    <a href="#assembly"><i>02</i>Assembly</a>
+    <a href="#pinout"><i>03</i>Pinout</a>
+    <a href="#applications"><i>04</i>Work</a>
+    <a href="#revisions"><i>05</i>Revisions</a>
+    <a href="#contact"><i>06</i>Contact</a>
+  </nav>
+  <div class="clk">TORONTO <span id="clock">--:--</span></div>
+</header>
+<div id="bar"></div>
+
+<div class="tblock">
+  <div><small>DRAWN BY</small><b>M. FUJII</b></div>
+  <div><small>DWG NO.</small><b>MF-2030</b></div>
+  <div><small>TITLE</small><b id="tbTitle">COVER</b></div>
+  <div><small>SHEET</small><b id="tbSheet">01 / 06</b></div>
+</div>
+
+<!-- ============ 01 COVER ============ -->
+<section id="cover" class="sheet" data-title="COVER" data-sheet="01">
+  <canvas id="sig"></canvas>
+  <div class="status"><span class="led"></span><span>STATUS: SEEKING SUMMER 2027 INTERNSHIP</span><span style="color:var(--mute)">// PEY CO-OP FROM 2028</span></div>
+  <div class="dim"><div class="ext" style="left:0"></div><div class="ext" style="right:0"></div><div class="ln"></div><span class="a">SEP 2025</span><span class="b">B.A.Sc. ELECTRICAL &amp; COMPUTER ENGINEERING + PEY CO-OP</span><span class="c">APR 2030</span></div>
+  <h1 class="name" id="name" aria-label="Mai Fujii"><span class="w">MAI</span> <span class="w">FUJII</span></h1>
+  <div class="kana">フジイ・マイ</div>
+  <div class="callouts">
+    <div class="co" style="transition-delay:1.5s"><b>DETAIL A — SCHOOL</b><strong>University of Toronto</strong>, ECE + PEY Co-op. Dean's Merit Award.</div>
+    <div class="co" style="transition-delay:1.65s"><b>DETAIL B — LANGUAGES</b>English, <strong>日本語</strong> (native), and French at DELF B2.</div>
+    <div class="co" style="transition-delay:1.8s"><b>DETAIL C — BUILDS</b>FPGA games in Verilog, health tech at hackathons, IoT for real clients.</div>
+    <div class="co" style="transition-delay:1.95s"><b>DETAIL D — LEADS</b>CEP Director at <strong>UTESCA</strong>. I run the client and the team.</div>
+  </div>
+  <div class="hint"><i></i>SCROLL TO ASSEMBLE · CLICK ANYWHERE TO SEND A SIGNAL</div>
+</section>
+
+<!-- ============ 02 ASSEMBLY ============ -->
+<section id="assembly" class="sheet" data-title="ASSEMBLY" data-sheet="02">
+  <div class="stage">
+    <div>
+      <div class="steps-hd"><span>ASSEMBLY INSTRUCTIONS</span><span id="stepc">STEP 01 / 06</span></div>
+      <div class="steps">
+        <div class="step"><div class="n">01</div><h3>Lay the substrate</h3><p>Every board starts from a solid base. Mine: grew up in Vancouver, BC, then moved east for ECE at UofT in 2025.</p></div>
+        <div class="step"><div class="n">02</div><h3>Etch the traces</h3><p>C was my first language. I taught myself Python (then took Harvard's CS50P), and I'm now working through C++ and Verilog.</p><div class="tags"><span class="tag">C</span><span class="tag">PYTHON</span><span class="tag">MATLAB</span><span class="tag">C++</span><span class="tag">VERILOG</span></div></div>
+        <div class="step"><div class="n">03</div><h3>Place the core</h3><p>The FPGA in the middle. I like writing the logic myself (decoders, FSMs, testbenches) and then watching it run on real hardware.</p></div>
+        <div class="step"><div class="n">04</div><h3>Populate components</h3><p>The small parts that make it all work: the 5 consultants I direct, a client, a case-comp squad, and four teammates at 3 a.m. during a hackathon.</p></div>
+        <div class="step"><div class="n">05</div><h3>Mount the I/O</h3><p>Switches, LEDs, displays, keyboards, tablets. My favourite projects are the ones people can actually touch.</p></div>
+        <div class="step"><div class="n">06</div><h3>Power on</h3><p>The board is live, and it's a working circuit. Flip the switches: each one lights its LED, and the display shows the value in hex, just like on a DE1-SoC.</p><div class="swhint" id="swhint">▸ CLICK SW0 – SW3 ON THE BOARD</div></div>
+      </div>
+      <div class="steplist" id="steplist"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="boardwrap" id="boardwrap">
+      <svg id="pcb" viewBox="0 0 600 400" aria-label="Circuit board that assembles as you scroll">
+        <defs>
+          <linearGradient id="boardg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#3f86ee"/><stop offset="1" stop-color="#1f5fc6"/>
+          </linearGradient>
+          <linearGradient id="chipg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#1b2a44"/><stop offset="1" stop-color="#0b1628"/>
+          </linearGradient>
+        </defs>
+        <!-- board -->
+        <g id="board" class="part">
+          <rect x="10" y="10" width="580" height="380" rx="16" fill="url(#boardg)"/>
+          <rect x="22" y="22" width="556" height="356" rx="10" class="silk" stroke-dasharray="4 5" opacity=".35"/>
+          <circle cx="32" cy="32" r="7" fill="#e9f1fc" stroke="#d4a24a" stroke-width="3"/>
+          <circle cx="568" cy="32" r="7" fill="#e9f1fc" stroke="#d4a24a" stroke-width="3"/>
+          <circle cx="32" cy="368" r="7" fill="#e9f1fc" stroke="#d4a24a" stroke-width="3"/>
+          <circle cx="568" cy="368" r="7" fill="#e9f1fc" stroke="#d4a24a" stroke-width="3"/>
+          <text x="48" y="36">MF-2030 · REV A</text>
+          <text x="250" y="386">UofT · ECE</text>
+        </g>
+        <!-- traces -->
+        <g id="traces">
+          <path class="trace" d="M230 150 H130 V91 H100"/>
+          <path class="trace" d="M230 165 H110 V128 H90"/>
+          <path class="trace" d="M230 182 H140 V192 H50"/>
+          <path class="trace" d="M230 200 H50"/>
+          <path class="trace" d="M230 218 H140 V208 H50"/>
+          <path class="trace" d="M230 235 H121 V350"/>
+          <path class="trace" d="M230 252 H139 V350"/>
+          <path class="trace" d="M245 270 V310 H157 V350"/>
+          <path class="trace" d="M262 270 V320 H175 V350"/>
+          <path class="trace" d="M280 270 V330 H193 V350"/>
+          <path class="trace" d="M250 130 V70 H200"/>
+          <path class="trace" d="M270 130 V84 H200"/>
+          <path class="trace" d="M300 130 V100 H490 V62"/>
+          <path class="trace" d="M320 130 V108 H515 V62"/>
+          <path class="trace" d="M340 130 V116 H540 V62"/>
+          <path class="trace" d="M360 130 V124 H565 V62"/>
+          <path class="trace" d="M370 175 H445"/>
+          <path class="trace" d="M370 195 H445"/>
+          <path class="trace" d="M370 215 H445"/>
+          <path class="trace" d="M370 245 H425 V362 H464 V344"/>
+          <path class="trace" d="M370 258 H415 V370 H494 V344"/>
+          <path class="trace" d="M360 270 V378 H524 V344"/>
+          <path class="trace" d="M370 232 H435 V354 H554 V344"/>
+        </g>
+        <g id="pulses"></g>
+        <g id="pads"></g>
+        <!-- FPGA chip -->
+        <g id="chip" class="part">
+          <g id="pins"></g>
+          <rect x="230" y="130" width="140" height="140" rx="8" fill="url(#chipg)"/>
+          <rect x="242" y="142" width="116" height="116" rx="4" fill="none" stroke="#2c3e5e"/>
+          <circle cx="248" cy="148" r="3" fill="#2c3e5e"/>
+          <text x="300" y="196" text-anchor="middle" style="font-size:20px;font-weight:500;fill:#cfe3ff">MAI</text>
+          <text x="300" y="214" text-anchor="middle" style="fill:#7f93b5">FPGA · U1</text>
+        </g>
+        <!-- passives -->
+        <g class="passive part"><rect x="70" y="85" width="30" height="12" rx="2" fill="#e8d6b0"/><rect x="70" y="85" width="6" height="12" fill="#b9b9b9"/><rect x="94" y="85" width="6" height="12" fill="#b9b9b9"/><text x="70" y="80">R1</text></g>
+        <g class="passive part"><rect x="72" y="120" width="18" height="16" rx="2" fill="#c98b4a"/><text x="70" y="115" >C1</text></g>
+        <g class="passive part"><rect x="160" y="58" width="40" height="38" rx="5" fill="#d9dfe8"/><rect x="166" y="64" width="28" height="26" rx="3" fill="#b5bfcd"/><text x="160" y="52">Y1</text></g>
+        <g class="passive part"><rect x="392" y="140" width="28" height="12" rx="2" fill="#e8d6b0"/><rect x="392" y="140" width="5" height="12" fill="#b9b9b9"/><rect x="415" y="140" width="5" height="12" fill="#b9b9b9"/><text x="392" y="135">R2</text></g>
+        <g class="passive part"><rect x="60" y="282" width="18" height="16" rx="2" fill="#c98b4a"/><text x="58" y="277">C2</text></g>
+        <g class="passive part"><rect x="500" y="262" width="34" height="14" rx="2" fill="#c98b4a"/><text x="500" y="257">C3</text></g>
+        <!-- IO -->
+        <g id="io" class="part">
+          <!-- USB -->
+          <rect x="4" y="176" width="46" height="56" rx="4" fill="#c7cfdb" stroke="#9aa6b8"/>
+          <rect x="12" y="192" width="22" height="24" rx="2" fill="#7b8698"/>
+          <text x="14" y="246">J1 USB</text>
+          <!-- header -->
+          <g id="header"></g>
+          <text x="80" y="384">GPIO</text>
+          <!-- 7-seg -->
+          <rect x="445" y="150" width="130" height="85" rx="6" fill="#0b1628"/>
+          <g id="hex"></g>
+          <text x="445" y="146">HEX3-0</text>
+          <!-- LEDs -->
+          <g id="leds"></g>
+          <text x="478" y="40">LEDR3-0</text>
+          <!-- switches -->
+          <g id="switches"></g>
+        </g>
+      </svg>
+
+      <div class="cap">FIG. 2.1 — MF-2030 MAIN BOARD, ISOMETRIC-ISH. MOVE YOUR CURSOR TO TILT.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 PINOUT ============ -->
+<section id="pinout" class="sheet" data-title="PINOUT" data-sheet="03">
+  <div class="sh-head reveal"><span class="no">03</span><h2>Pin <em>configuration</em></h2><span class="note">HOVER OR TAP A PIN TO READ IT. PINS 18–20 ARE LINKS.</span></div>
+  <div class="rule reveal"></div>
+  <div class="pinout reveal" style="margin-top:40px">
+    <div class="pcol l" id="pinsL"></div>
+    <div class="icbody">
+      <div><div class="pn">MF-2030 · TQFP-20 · REV 2026</div><div class="big">MAI<br/>FUJII</div></div>
+      <div class="lcd"><div class="k" id="lk">PIN --</div><div class="v cur" id="lv">Hover a pin</div><div class="d" id="ld">Each pin is one part of me: languages, skills, awards and ways to reach me.</div></div>
+      <div class="foot"><span>● PIN 1</span><span>MADE IN VANCOUVER, BC</span></div>
+    </div>
+    <div class="pcol r" id="pinsR"></div>
+  </div>
+</section>
+
+<!-- ============ 04 APPLICATIONS ============ -->
+<section id="applications" class="sheet" data-title="APPLICATIONS" data-sheet="04">
+  <div class="sh-head reveal"><span class="no">04</span><h2>Typical <em>applications</em></h2><span class="note">EVERY FIGURE ON THIS SHEET IS LIVE. GO AHEAD AND PLAY WITH THEM.</span></div>
+  <div class="rule reveal"></div>
+
+  <article class="app reveal">
+    <div>
+      <div class="fig">FIG. 4.1 · ECE241 DIGITAL SYSTEMS · NOV 2026</div>
+      <h3>FPGA Rhythm Game</h3>
+      <div class="sub">Piano Tiles, built in hardware instead of software.</div>
+      <ul>
+        <li data-n="01">Runs entirely on a <b>DE1-SoC FPGA</b>, written in Verilog with my lab partner Anni.</li>
+        <li data-n="02">I wrote the <b>PS/2 keyboard decoder</b> and its ModelSim testbench from scratch.</li>
+        <li data-n="03">I own the <b>game FSM, hit/miss detection and scoring</b>.</li>
+        <li data-n="04">Tiles spawn from a real <b>osu!mania beatmap</b> (aespa, <i>Hold On Tight</i>), so they land on the beat.</li>
+      </ul>
+      <div class="tags"><span class="tag">VERILOG</span><span class="tag">DE1-SOC</span><span class="tag">PS/2</span><span class="tag">VGA</span><span class="tag">MODELSIM</span></div>
+      <a class="btn" href="https://github.com/anni36/fpga-rhythm-game" target="_blank" rel="noopener">View code ↗</a>
+    </div>
+    <div class="viz">
+      <div class="vh"><span>FIG. 4.1a — <b>PLAYABLE</b> · KEYS D F J K OR TAP</span><span>SCORE <b id="gs">0</b> · LIVES <b id="gl">3</b></span></div>
+      <div class="vb"><canvas id="tiles" width="340" height="380"></canvas><div class="gctl"><button class="btn solid" id="gstart">▶ Start</button></div></div>
+    </div>
+  </article>
+
+  <article class="app reveal">
+    <div>
+      <div class="fig">FIG. 4.2 · HACK THE VALLEY 11 · OCT 2026</div>
+      <h3>MediCue</h3>
+      <div class="sub">A bedside tablet that helps non-verbal patients say what they need.</div>
+      <ul>
+        <li data-n="01">For patients who can't easily speak: after a stroke, with ALS, after surgery, or across a language barrier.</li>
+        <li data-n="02">A <b>Bayesian</b> question flow that reached <b>96% top-1 accuracy</b> with <b>70% fewer questions</b> than a fixed 3-question tree (on synthetic data).</li>
+        <li data-n="03">My part: <b>silent-patient detection</b>, which flags early deterioration across 5 signals (pain, high-risk requests, tap speed, taps per need, scan-mode use) against each patient's own 24-hour vs. 7-day baseline.</li>
+      </ul>
+      <div class="tags"><span class="tag">PYTHON</span><span class="tag">FASTAPI</span><span class="tag">REACT</span><span class="tag">4-PERSON TEAM</span></div>
+      <a class="btn solid" href="https://www.sayitforme.health/" target="_blank" rel="noopener">sayitforme.health ↗</a>
+    </div>
+    <div class="viz">
+      <div class="vh"><span>FIG. 4.2a — <b>TOY BAYESIAN TRIAGE</b> · ANSWER AS A PATIENT</span><button class="toggle" id="mReset">↺ RESET</button></div>
+      <div class="vb mq">
+        <div class="tablet"><div class="qs" id="mStep">QUESTION 1</div><div class="q" id="mQ">…</div><div class="yn" id="mYN"><button class="yes" data-a="1">YES</button><button class="no" data-a="0">NO</button></div></div>
+        <div class="bars" id="mBars"></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="app reveal">
+    <div>
+      <div class="fig">FIG. 4.3 · APS112 ENGINEERING STRATEGIES &amp; PRACTICE · JAN–APR 2026</div>
+      <h3>AC Energy Tracker</h3>
+      <div class="sub">For the UofT Sustainability Office: what does one AC actually cost the planet?</div>
+      <ul>
+        <li data-n="01">Led a <b>5-person team</b> for a real client, the U of T Sustainability Office.</li>
+        <li data-n="02">Plugged an AC unit in the <b>Galbraith Building</b> into a <b>Kasa smart plug</b>, pulled its usage data from the Kasa app, and fed it into a localhost web dashboard that converts energy into emissions.</li>
+        <li data-n="03">Scoped down to one unit on purpose, but designed it to scale to more. The data supports the office's <b>funding applications</b>.</li>
+      </ul>
+      <div class="tags"><span class="tag">JAVASCRIPT</span><span class="tag">HTML</span><span class="tag">IOT</span><span class="tag">CLIENT PROJECT</span></div>
+    </div>
+    <div class="viz">
+      <div class="vh"><span>FIG. 4.3a — <b>SIMULATED LIVE FEED</b> · 1 s = 1 min</span><button class="toggle on" id="acT"><span class="sw2"></span>AC POWER</button></div>
+      <canvas id="energy"></canvas>
+      <div class="meters"><div><small>POWER</small><b id="eW">0</b> W</div><div><small>ENERGY</small><b id="eK">0.000</b> kWh</div><div><small>EMISSIONS*</small><b id="eC">0.0</b> g</div></div>
+    </div>
+  </article>
+
+  <article class="app reveal">
+    <div>
+      <div class="fig">FIG. 4.4 · PERSONAL PROJECT · AUG 2026</div>
+      <h3>Inventory &amp; Procurement Manager</h3>
+      <div class="sub">So the team never runs out of 10k resistors the night before a deadline.</div>
+      <ul>
+        <li data-n="01">A Python system that tracks <b>stock, usage, restock thresholds and unit costs</b>, with persistent CSV storage.</li>
+        <li data-n="02">Flags <b>low stock</b> automatically and recommends how many units to reorder.</li>
+        <li data-n="03">Built to scale to any number of SKUs within the available storage.</li>
+      </ul>
+      <div class="tags"><span class="tag">PYTHON</span><span class="tag">CSV</span><span class="tag">CLI</span></div>
+      <a class="btn" href="https://github.com/maifujii1/engineering-inventory-manager" target="_blank" rel="noopener">View code ↗</a>
+    </div>
+    <div class="viz">
+      <div class="vh"><span>FIG. 4.4a — <b>TERMINAL</b></span><button class="toggle" id="tRun">▶ RUN AGAIN</button></div>
+      <div class="term" id="term"></div>
+    </div>
+  </article>
+</section>
+
+<!-- ============ 05 REVISIONS ============ -->
+<section id="revisions" class="sheet" data-title="REVISIONS" data-sheet="05">
+  <div class="sh-head reveal"><span class="no">05</span><h2>Revision <em>history</em></h2><span class="note">EXPERIENCE, NEWEST FIRST. CLICK A ROW TO SEE THE DETAILS.</span></div>
+  <div class="revs reveal">
+    <div class="rev-h"><div>REV</div><div>DATE</div><div>DESCRIPTION</div><div>ORGANIZATION</div><div></div></div>
+    <div id="revRows"></div>
+  </div>
+</section>
+
+<!-- ============ 06 CONTACT ============ -->
+<section id="contact" class="sheet" data-title="ORDERING INFO" data-sheet="06">
+  <div class="sh-head reveal"><span class="no">06</span><h2>Ordering <em>information</em></h2><span class="note">AVAILABLE SUMMER 2027 · PEY CO-OP 2028–29 · LEAD TIME: ONE EMAIL.</span></div>
+  <div class="rule reveal"></div>
+  <p class="reveal" style="font-family:var(--serif);font-style:italic;font-size:clamp(22px,2.6vw,32px);color:var(--ink2);margin-top:40px">Hiring, building a hackathon team, or just want to talk FPGAs?</p>
+  <a class="big-mail reveal" id="mail" href="mailto:mai.fujii@mail.utoronto.ca">mai.fujii@mail.utoronto.ca</a>
+  <div class="order reveal">
+    <a href="#" id="copyMail"><span><small>01 · COPY</small>EMAIL</span>⧉</a>
+    <a href="https://linkedin.com/in/mai-fujii" target="_blank" rel="noopener"><span><small>02 · CONNECT</small>LINKEDIN</span>↗</a>
+    <a href="https://github.com/maifujii1" target="_blank" rel="noopener"><span><small>03 · SOURCE</small>GITHUB</span>↗</a>
+    <a href="resume.pdf" target="_blank"><span><small>04 · DATASHEET</small>RÉSUMÉ PDF</span>↓</a>
+  </div>
+</section>
+<footer><span>© 2026 MAI FUJII · DWG MF-2030 · REV A</span><span>*EMISSIONS IN FIG. 4.3a USE AN APPROXIMATE ONTARIO GRID FACTOR, DEMO ONLY</span></footer>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)), map=(v,a,b)=>clamp((v-a)/(b-a));
+const NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const fine=matchMedia('(hover:hover) and (pointer:fine)').matches;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800)}
+function onVisible(node,fn,th=.3){const o=new IntersectionObserver(es=>es.forEach(e=>fn(e.isIntersecting)),{threshold:th});o.observe(node)}
+
+/* ---------- loader ---------- */
+(function(){let p=0;const iv=setInterval(()=>{p=Math.min(100,p+Math.ceil(Math.random()*7));$('#ldpct').textContent=String(p).padStart(3,'0')+'%';
+  if(p>=100){clearInterval(iv);setTimeout(()=>{$('#loader').classList.add('done');document.body.classList.add('ready')},200)}},40)})();
+
+/* ---------- name letters ---------- */
+(function(){let d=0;$$('#name .w').forEach(w=>{const t=w.textContent;w.textContent='';[...t].forEach(c=>{const s=document.createElement('span');s.className='ch';s.textContent=c;s.style.transitionDelay=(.35+d++*.06)+'s';w.appendChild(s)})});
+  // after intro, remove delays so hover is instant
+  setTimeout(()=>$$('#name .ch').forEach(s=>s.style.transitionDelay='0s'),3200);
+  // random wireframe flicker
+  setInterval(()=>{const cs=$$('#name .ch');const c=cs[Math.floor(Math.random()*cs.length)];c.classList.add('wire');setTimeout(()=>c.classList.remove('wire'),700)},1900)})();
+
+/* ---------- crosshair ---------- */
+if(fine){const xh=$('#xh'),yh=$('#yh'),co=$('#coord');
+  addEventListener('mousemove',e=>{xh.style.top=e.clientY+'px';yh.style.left=e.clientX+'px';co.style.left=e.clientX+'px';co.style.top=e.clientY+'px';co.style.opacity=1;
+    const t=e.target.closest('a,button,.pin,.rev-row,.sw,#tiles');
+    co.textContent=t?'[ '+(t.matches('#tiles')?'PLAY':t.matches('.pin')?'READ PIN':t.matches('.rev-row')?'EXPAND':'CLICK')+' ]':`X ${String(e.clientX).padStart(4,'0')} · Y ${String(Math.round(e.clientY+scrollY)).padStart(5,'0')}`});
+  document.addEventListener('mouseleave',()=>co.style.opacity=0)}
+
+/* ---------- signal canvas on cover ---------- */
+(function(){const c=$('#sig'),x=c.getContext('2d');let W,H,sig=[];const S=24;
+  function rs(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}rs();addEventListener('resize',rs);
+  function spawn(px,py,n=1){for(let i=0;i<n;i++){const D=[[1,0],[-1,0],[0,1],[0,-1]][Math.random()*4|0];sig.push({x:Math.round(px/S)*S,y:Math.round(py/S)*S,dx:D[0],dy:D[1],tr:[],life:110+Math.random()*90,st:0})}}
+  $('#cover').addEventListener('click',e=>{if(e.target.closest('a,button'))return;const r=c.getBoundingClientRect();spawn(e.clientX-r.left,e.clientY-r.top,7)});
+  let mx=-1,my=-1;$('#cover').addEventListener('mousemove',e=>{const r=c.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top});
+  (function f(){x.clearRect(0,0,W,H);
+    if(Math.random()<.04&&sig.length<16)spawn(Math.random()*W,Math.random()*H);
+    if(mx>0&&Math.random()<.05)spawn(mx,my);
+    sig.forEach(s=>{s.x+=s.dx*3;s.y+=s.dy*3;s.st+=3;s.life--;s.tr.push([s.x,s.y]);if(s.tr.length>34)s.tr.shift();
+      if(s.st%S===0&&Math.random()<.3){if(s.dx){s.dy=Math.random()<.5?1:-1;s.dx=0}else{s.dx=Math.random()<.5?1:-1;s.dy=0}}
+      const a=clamp(s.life/60);x.beginPath();s.tr.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.strokeStyle=`rgba(31,94,255,${.5*a})`;x.lineWidth=1.5;x.stroke();
+      x.fillStyle=`rgba(31,94,255,${a})`;x.fillRect(s.x-2.5,s.y-2.5,5,5)});
+    sig=sig.filter(s=>s.life>0&&s.x>-40&&s.x<W+40&&s.y>-40&&s.y<H+40);requestAnimationFrame(f)})()})();
+
+/* ---------- PCB ---------- */
+const pcb=$('#pcb'),traces=$$('#pcb .trace');
+traces.forEach(p=>{p.setAttribute('pathLength',1);const q=el('path',{d:p.getAttribute('d'),class:'pulse',pathLength:1},$('#pulses'));q.style.animationDelay=(-Math.random()*2.4)+'s';
+  const L=p.getTotalLength(),b=p.getPointAtLength(L);el('circle',{cx:b.x,cy:b.y,r:3.6,class:'pad'},$('#pads'))});
+for(let i=0;i<10;i++){const o=140+i*12.5;[[222,o-2,10,4],[368,o-2,10,4],[o-2,122,4,10],[o-2,268,4,10]].forEach(([x,y,w,h])=>el('rect',{x,y,width:w,height:h,fill:'#c9ced8'},$('#pins')))}
+for(let i=0;i<8;i++){const x=80+i*18;el('rect',{x,y:348,width:12,height:12,fill:'#1a2436',rx:1},$('#header'));el('rect',{x:x+4,y:352,width:4,height:4,fill:'#d9a743'},$('#header'))}
+const leds=[490,515,540,565].map(x=>{el('rect',{x:x-8,y:46,width:16,height:16,rx:3,fill:'#e9eef6'},$('#leds'));return el('circle',{cx:x,cy:54,r:5.5,class:'led'},$('#leds'))});
+const switches=[];
+[464,494,524,554].forEach((x,i)=>{const g=el('g',{class:'sw'},$('#switches'));el('rect',{x:x-10,y:296,width:20,height:48,rx:4,fill:'#1a2436'},g);
+  el('rect',{x:x-7,y:320,width:14,height:20,rx:2,fill:'#e9eef6',class:'knob'},g);const t=el('text',{x:x-11,y:290},g);t.textContent='SW'+(3-i);switches.push(g);
+  g.addEventListener('click',()=>{if(!pcb.classList.contains('on'))return;g.classList.toggle('up');leds[i].classList.toggle('lit',g.classList.contains('up'));renderHex()})});
+const SEG={a:[3,0,18,4],b:[20,3,4,18],c:[20,23,4,18],d:[3,40,18,4],e:[0,23,4,18],f:[0,3,4,18],g:[3,20,18,4]};
+const FONT={' ':'',H:'bcefg',E:'adefg',L:'def',O:'abcdef',I:'bc',A:'abcefg',P:'abefg',U:'bcdef','0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg','7':'abc','8':'abcdefg','9':'abcdfg',B:'cdefg',C:'adef',D:'bcdeg',F:'aefg','-':'g'};
+const digits=[0,1,2,3].map(d=>{const g=el('g',{transform:`translate(${458+d*28},170)`},$('#hex'));const s={};for(const k in SEG){const[x,y,w,h]=SEG[k];s[k]=el('rect',{x,y,width:w,height:h,rx:1.5,class:'seg'},g)}return s});
+function showText(str){digits.forEach((s,i)=>{const on=FONT[str[i]]||'';for(const k in s)s[k].classList.toggle('lit',on.includes(k))})}
+let mqIv=null,mqPos=0;const MSG='    HELLO    I AM UP    ';
+function startMarquee(){clearInterval(mqIv);mqIv=setInterval(()=>{mqPos=(mqPos+1)%(MSG.length-3);showText(MSG.slice(mqPos,mqPos+4))},260)}
+function renderHex(){const n=switches.reduce((a,g,i)=>a+(g.classList.contains('up')?(8>>i):0),0);
+  if(n>0){clearInterval(mqIv);mqIv=null;showText(('   '+n.toString(16).toUpperCase()).slice(-4))}else if(!mqIv)startMarquee()}
+function powerOff(){clearInterval(mqIv);mqIv=null;showText('    ');leds.forEach(l=>l.classList.remove('lit'))}
+// ghost (placement outlines)
+(function(){const gh=el('g',{id:'ghost'});$('#board').after(gh);
+  ['#chip','#io',...$$('#pcb .passive').map((_,i)=>'.passive:nth-of-type('+(i+1)+')')];
+  [$('#chip'),$('#io'),...$$('#pcb .passive')].forEach(n=>{const c=n.cloneNode(true);c.removeAttribute('id');c.removeAttribute('class');c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));gh.appendChild(c)});
+  traces.forEach(t=>{const c=el('path',{d:t.getAttribute('d')},gh)});
+  el('rect',{id:'ghostboard',x:10,y:10,width:580,height:380,rx:16},pcb.insertBefore(el('g',{}),pcb.firstChild.nextSibling))})();
+const passives=$$('#pcb .passive'),steps=$$('.step'),stepl=$$('#steplist i');let cur=-1,powered=false;
+function updateBuild(){const s=$('#assembly'),r=s.getBoundingClientRect(),p=clamp(-r.top/(s.offsetHeight-innerHeight));
+  const b=map(p,.02,.12);$('#board').style.opacity=b;$('#board').style.transform=`scale(${.92+b*.08})`;
+  $('#ghost').style.opacity=1-map(p,.7,.86)*.85;$('#ghostboard').style.opacity=1-b;
+  const t=map(p,.13,.38);traces.forEach((tr,i)=>tr.style.strokeDashoffset=1-clamp(t*1.4-(i/traces.length)*.4));
+  $('#pads').style.opacity=map(p,.3,.38);
+  const c=map(p,.38,.5);$('#chip').style.opacity=c;$('#chip').style.transform=`translateY(${(1-c)*-90}px) scale(${1.2-c*.2})`;
+  passives.forEach((g,i)=>{const k=map(p,.5+i*.025,.56+i*.025);g.style.opacity=k;g.style.transform=`translateY(${(1-k)*-30}px) scale(${.5+k*.5})`});
+  const io=map(p,.66,.8);$('#io').style.opacity=io;$('#io').style.transform=`translateY(${(1-io)*24}px)`;
+  const on=p>.86;if(on!==powered){powered=on;pcb.classList.toggle('on',on);$('#swhint').classList.toggle('show',on);
+    if(on){renderHex();switches.forEach((g,i)=>leds[i].classList.toggle('lit',g.classList.contains('up')))}else powerOff()}
+  const th=[0,.13,.38,.5,.66,.86];let st=0;th.forEach((v,i)=>{if(p>=v)st=i});
+  if(st!==cur){cur=st;steps.forEach((x,i)=>x.classList.toggle('show',i===st));$('#stepc').textContent=`STEP 0${st+1} / 06`}
+  stepl.forEach((x,i)=>x.classList.toggle('on',i<=st))}
+$('#boardwrap').addEventListener('mousemove',e=>{const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;pcb.style.transform=`rotateY(${x*16}deg) rotateX(${-y*14}deg)`});
+$('#boardwrap').addEventListener('mouseleave',()=>pcb.style.transform='');
+
+/* ---------- pinout ---------- */
+const PINS=[
+ ['PY','Python','Self-taught the summer before second year, then finished Harvard CS50P (2026). Used for MediCue and my inventory manager.'],
+ ['C','C language','My first programming language, and still how I think about memory.'],
+ ['C++','C++ (learning)','In progress. I\'m learning it on top of my C background.'],
+ ['VLOG','Verilog','In progress. PS/2 decoders, FSMs and testbenches for ECE241 on the DE1-SoC.'],
+ ['MATL','MATLAB','For engineering coursework and analysis.'],
+ ['WEB','HTML / CSS / JS','Built the AC energy dashboard, and this site.'],
+ ['EN','English','Native.'],
+ ['JA','日本語 · Japanese','Native.'],
+ ['FR','Français','DELF B2 certified.'],
+ ['GND','Vancouver, BC','Where I grew up, and where I founded a student volunteer program across 4 Metro Vancouver retirement residences.'],
+ ['VCC','Toronto, ON','Where I live now, at the University of Toronto.'],
+ ['EDU','UofT ECE + PEY','B.A.Sc. Electrical & Computer Engineering with a 12–16 month PEY Co-op. Sep 2025 to Apr 2030.'],
+ ['AWD1','Dean\'s Merit Award','$5,000, University of Toronto Faculty of Applied Science & Engineering.'],
+ ['AWD2','BC Achievement Scholarship','$1,250 from the Government of British Columbia (2025).'],
+ ['AWD3','3rd of 18 · Ace the Case','UTESCA × Deloitte case competition (Jan 2026): a market-entry strategy and operating plan for a new venue.'],
+ ['CRT1','CS50P · Harvard','CS50\'s Introduction to Programming with Python (2026).'],
+ ['CRT2','Social Entrepreneurship','UPenn School of Social Policy & Practice × Schoolyard Ventures (2025).'],
+ ['MAIL','Email','mai.fujii@mail.utoronto.ca','mailto:mai.fujii@mail.utoronto.ca'],
+ ['LNKD','LinkedIn','linkedin.com/in/mai-fujii','https://linkedin.com/in/mai-fujii'],
+ ['GIT','GitHub','github.com/maifujii1','https://github.com/maifujii1']];
+function typeTo(node,text){clearInterval(node._iv);let i=0;node.textContent='';node._iv=setInterval(()=>{node.textContent=text.slice(0,++i);if(i>=text.length)clearInterval(node._iv)},14)}
+let pinAuto=0,pinHover=false;
+function showPin(i){$$('.pin').forEach(p=>p.classList.toggle('act',+p.dataset.i===i));const[s,n,d]=PINS[i];
+  $('#lk').textContent=`PIN ${String(i+1).padStart(2,'0')} · ${s}`;$('#lv').textContent=n;typeTo($('#ld'),d)}
+PINS.forEach(([s,n,d,href],i)=>{const left=i<10,b=document.createElement(href?'a':'div');b.className='pin'+(href?' link':'');b.dataset.i=i;
+  if(href){b.href=href;if(!href.startsWith('mailto'))b.target='_blank'}
+  b.innerHTML=left?`<span class="lab">${s}<small>·</small>${n}</span><span class="num">${i+1}</span><span class="leg"></span>`:`<span class="leg"></span><span class="num">${i+1}</span><span class="lab">${s}<small>·</small>${n}</span>`;
+  b.addEventListener('mouseenter',()=>{pinHover=true;showPin(i)});b.addEventListener('mouseleave',()=>pinHover=false);b.addEventListener('click',e=>{if(!href){e.preventDefault();showPin(i)}});
+  (left?$('#pinsL'):$('#pinsR')).appendChild(b)});
+// right column numbering top->bottom 11..20 like a real package goes around; keep simple
+let pinVis=false;onVisible($('#pinout'),v=>pinVis=v,.2);
+setInterval(()=>{if(pinVis&&!pinHover){showPin(pinAuto);pinAuto=(pinAuto+1)%PINS.length}},2600);
+
+/* ---------- rhythm game ---------- */
+(function(){const cv=$('#tiles'),g=cv.getContext('2d'),W=340,H=380,LW=W/4,HIT=318,K=['d','f','j','k'];
+  let tiles,score,lives,run=false,last,spawnT,raf,fl=[0,0,0,0],beat=0;
+  function reset(){tiles=[];score=0;lives=3;spawnT=0;$('#gs').textContent=0;$('#gl').textContent=3}
+  function draw(){g.fillStyle='#0d1a2e';g.fillRect(0,0,W,H);
+    for(let i=0;i<4;i++){if(fl[i]>0){g.fillStyle=`rgba(111,155,255,${fl[i]*.28})`;g.fillRect(i*LW,0,LW,H)}if(i){g.fillStyle='#1f3354';g.fillRect(i*LW,0,1,H)}
+      g.fillStyle='#6c84ad';g.font='600 12px "IBM Plex Mono"';g.textAlign='center';g.fillText(K[i].toUpperCase(),i*LW+LW/2,H-12)}
+    g.fillStyle='rgba(31,94,255,.28)';g.fillRect(0,HIT,W,26);g.fillStyle='#6f9bff';g.fillRect(0,HIT,W,2);
+    tiles.forEach(t=>{g.fillStyle=t.hit?'rgba(255,74,43,.7)':'#e9f1fb';g.fillRect(t.l*LW+5,t.y,LW-10,60);if(!t.hit){g.fillStyle='#6f9bff';g.fillRect(t.l*LW+5,t.y+56,LW-10,4)}});
+    if(!run){g.fillStyle='rgba(13,26,46,.8)';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.font='800 22px Archivo';g.textAlign='center';
+      g.fillText(lives<=0?`GAME OVER · ${score}`:'PRESS START',W/2,H/2);g.font='12px "IBM Plex Mono"';g.fillStyle='#7fa8ff';g.fillText(lives<=0?'the real one runs at 60 Hz on an FPGA':'D F J K  ·  or tap the lanes',W/2,H/2+26)}}
+  function loop(ts){if(!run)return;const dt=Math.min(40,ts-(last||ts))/16.67;last=ts;spawnT-=dt;
+    if(spawnT<=0){let l;do{l=Math.random()*4|0}while(tiles.length&&tiles[tiles.length-1].l===l&&Math.random()<.6);tiles.push({l,y:-60,hit:false});spawnT=Math.max(13,40-score*.6)}
+    const sp=2.4+score*.06;tiles.forEach(t=>t.y+=sp*dt);
+    tiles=tiles.filter(t=>{if(t.y>H){if(!t.hit){lives--;$('#gl').textContent=lives}return false}return!(t.hit&&t.y>HIT+40)});
+    fl=fl.map(f=>Math.max(0,f-.08*dt));if(lives<=0)run=false;draw();if(run)raf=requestAnimationFrame(loop)}
+  function press(l){if(!run)return;fl[l]=1;const t=tiles.find(t=>!t.hit&&t.l===l&&t.y+60>HIT-12&&t.y<HIT+26);
+    if(t){t.hit=true;score++;$('#gs').textContent=score}else{lives--;$('#gl').textContent=lives;if(lives<=0){run=false;draw()}}}
+  addEventListener('keydown',e=>{const i=K.indexOf(e.key.toLowerCase());if(i>-1&&run){e.preventDefault();press(i)}});
+  cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();press(Math.floor((e.clientX-r.left)/r.width*4))});
+  $('#gstart').onclick=()=>{reset();run=true;last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);$('#gstart').textContent='↺ Restart';$('#gstart').blur()};
+  onVisible(cv,v=>{if(!v&&run){run=false;draw()}},.1);reset();draw();document.fonts&&document.fonts.ready.then(draw)})();
+
+/* ---------- medicue toy ---------- */
+(function(){const N=['Pain','Water','Bathroom','Reposition','Call nurse'];
+  const Q=[['Is something hurting or uncomfortable?',[.92,.15,.45,.75,.4]],['Is it urgent, right now?',[.7,.25,.85,.3,.75]],['Do you want something brought to you?',[.15,.95,.2,.1,.55]],['Is it about how you\'re lying or sitting?',[.35,.05,.1,.95,.2]],['Do you need to get up?',[.1,.05,.9,.4,.3]]];
+  let P,asked,cq;const bars=$('#mBars');
+  bars.innerHTML=N.map(n=>`<div class="brow"><span>${n.toUpperCase()}</span><span class="t"><i></i></span><span>20%</span></div>`).join('');
+  const rows=$$('#mBars .brow');
+  const H=p=>-p.reduce((s,x)=>s+(x>0?x*Math.log2(x):0),0);
+  function post(p,q,a){const L=Q[q][1].map(l=>a?l:1-l);const u=p.map((x,i)=>x*L[i]);const z=u.reduce((a,b)=>a+b,0);return u.map(x=>x/z)}
+  function best(){let bq=-1,bh=1e9;Q.forEach((q,i)=>{if(asked.includes(i))return;const py=P.reduce((s,x,j)=>s+x*q[1][j],0);const h=py*H(post(P,i,1))+(1-py)*H(post(P,i,0));if(h<bh){bh=h;bq=i}});return bq}
+  function render(){const mx=Math.max(...P);rows.forEach((r,i)=>{r.querySelector('i').style.width=(P[i]*100)+'%';r.lastChild.textContent=Math.round(P[i]*100)+'%';r.classList.toggle('top',P[i]===mx&&asked.length>0)})}
+  function next(){const mx=Math.max(...P);if(mx>=.8||asked.length===Q.length){const i=P.indexOf(mx);$('#mQ').innerHTML=`Likely need:<div class="res">${N[i]}</div><div style="font-size:12px;font-weight:400;color:#7fa8ff;margin-top:8px;font-family:IBM Plex Mono">found in ${asked.length} question${asked.length>1?'s':''} · alerting nurse</div>`;$('#mYN').style.visibility='hidden';$('#mStep').textContent='DONE';return}
+    cq=best();$('#mStep').textContent=`QUESTION ${asked.length+1} · PICKED FOR MAX INFO`;$('#mQ').textContent=Q[cq][0]}
+  function reset(){P=N.map(()=>1/N.length);asked=[];$('#mYN').style.visibility='visible';render();next()}
+  $$('#mYN button').forEach(b=>b.onclick=()=>{P=post(P,cq,+b.dataset.a);asked.push(cq);render();next()});
+  $('#mReset').onclick=reset;reset()})();
+
+/* ---------- energy tracker ---------- */
+(function(){const cv=$('#energy'),g=cv.getContext('2d');let W,H,data=[],on=true,kwh=0,t=0,vis=false,last=0;
+  function rs(){const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}rs();addEventListener('resize',rs);
+  onVisible(cv,v=>vis=v,.1);
+  $('#acT').onclick=()=>{on=!on;$('#acT').classList.toggle('on',on)};
+  function watts(){if(!on)return 1+Math.random()*.6;const cyc=(t%240)<170;return cyc?880+Math.sin(t/7)*40+Math.random()*30:110+Math.random()*12}
+  function frame(ts){requestAnimationFrame(frame);if(!vis||ts-last<50)return;const dt=(ts-last)/1000;last=ts;t++;
+    const w=watts();data.push(w);if(data.length>W/3)data.shift();
+    kwh+=w*(dt*60)/3.6e6;$('#eW').textContent=Math.round(w);$('#eK').textContent=kwh.toFixed(3);$('#eC').textContent=(kwh*30).toFixed(1);
+    g.clearRect(0,0,W,H);g.strokeStyle='rgba(10,31,61,.08)';g.lineWidth=1;for(let y=0;y<=1000;y+=250){const py=H-14-(y/1000)*(H-34);g.beginPath();g.moveTo(40,py);g.lineTo(W,py);g.stroke();g.fillStyle='#7f93b2';g.font='10px "IBM Plex Mono"';g.fillText(y+'W',4,py+3)}
+    g.beginPath();data.forEach((v,i)=>{const x=40+i*3,y=H-14-(v/1000)*(H-34);i?g.lineTo(x,y):g.moveTo(x,y)});g.strokeStyle='#1f5eff';g.lineWidth=2;g.stroke();
+    g.lineTo(40+(data.length-1)*3,H-14);g.lineTo(40,H-14);g.closePath();g.fillStyle='rgba(31,94,255,.08)';g.fill();
+    const lx=40+(data.length-1)*3,ly=H-14-(w/1000)*(H-34);g.fillStyle='#ff4a2b';g.fillRect(lx-3,ly-3,6,6)}
+  requestAnimationFrame(frame)})();
+
+/* ---------- terminal ---------- */
+(function(){const term=$('#term');let running=false,done=false;
+  const ITEMS=[['R-10K','10kΩ resistor',100,.01],['C-100N','100nF ceramic cap',50,.02],['LED-R','red LED 5mm',40,.05],['HDR-40','40-pin header',10,.35],['WIRE-22','22AWG wire (m)',30,.12],['ESP-32','ESP32 dev board',4,7.5],['SOL-63','solder 63/37 (g)',200,.04]];
+  function lines(){const out=[['<span class="p">$</span> python inventory.py --check',600],['<span class="dim2">loading inventory.csv … '+ITEMS.length+' SKUs</span>',300],['',80],['SKU       ITEM                 QTY   MIN   STATUS',120],['<span class="dim2">─────────────────────────────────────────────────</span>',80]];
+    let cost=0,low=0;ITEMS.forEach(([s,n,m,c])=>{const q=Math.max(0,Math.round(m*(.3+Math.random()*1.6)));const isLow=q<m;let st;
+      if(isLow){const o=Math.ceil(m*1.5-q);cost+=o*c;low++;st=`<span class="low">LOW → order ${o}</span>`}else st='<span class="ok">ok</span>';
+      out.push([`${s.padEnd(10)}${n.padEnd(21)}${String(q).padStart(3)}   ${String(m).padStart(3)}   ${st}`,140])});
+    out.push(['',80],[`<span class="p">›</span> ${low} item${low===1?'':'s'} below threshold · est. restock cost <b>$${cost.toFixed(2)}</b>`,300],['<span class="p">›</span> procurement list written to <span class="ok">restock_order.csv</span>',200],['<span class="p">$</span> <span style="animation:blink 1s steps(2) infinite">▍</span>',0]);return out}
+  async function run(){if(running)return;running=true;term.innerHTML='';for(const[l,d]of lines()){term.innerHTML+=l+'\n';await new Promise(r=>setTimeout(r,d))}running=false;done=true}
+  onVisible(term,v=>{if(v&&!done)run()},.4);$('#tRun').onclick=run})();
+
+/* ---------- revisions ---------- */
+const REVS=[
+ ['G','JUL 2026 — NOW','CEP Director','Running Project 9: a new website for Schoolyard Ventures','UTESCA',
+  ['Secured the client: I\'m a Schoolyard Ventures alum myself, so leading this one is a full-circle moment.','Recruited, interviewed and selected the 5 student consultants I lead.','Own the project management side: client relations, scheduling team and client meetings, and keeping milestones on track.','We\'re at first draft. We picked a design direction and built it in Framer, with an accessible, human-centred design.']],
+ ['F','OCT 2026 — NOW','Tech Team Associate','Anxiety modulation glove design project','IEEE UofT',
+  ['Part of the team designing a wearable glove to help modulate anxiety.','Produced design sketches of possible glove form factors to guide the build.']],
+ ['E','SEP 2026 — NOW','Electrical Team Member','Urban Concept vehicle, working on the Joulemeter','UofT Supermileage',
+  ['Hand-soldered a PCB from an upper-year\'s schematic: applied the paste and placed components.','Helped redesign one of the team\'s boards.','Working on the Joulemeter, the board that measures the car\'s energy use.']],
+ ['D','JUL — AUG 2026','Math & Reading Instructor','Kumon Kensington Square','Kumon Canada',
+  ['Taught ~5 students per shift at the early learners table, adapting to each student\'s pace.','Graded work and reported progress to parents at a centre serving ~100 students a day.']],
+ ['C','JAN — SEP 2026','Social Media Coordinator & Video Editor','Short-form content for event promotion','Japanese Engineers Toronto',
+  ['Grew account reach by 2,000% with trend-driven Reels and TikToks.']],
+ ['B','JAN 2026','3rd Place of 18','"Ace the Case" case competition','UTESCA × Deloitte',
+  ['Built a market-entry strategy and operating plan for a new venue as one of a 4-person team.','Ran the risk assessment and financial analysis behind our efficiency proposal.','Pitched to a panel of Deloitte consultants and defended our recommendation live in Q&A.']],
+ ['A','SEP 2023 — JUN 2025','Founder & Volunteer Coordinator','Student volunteer program, Metro Vancouver','Chartwell Retirement Residences',
+  ['Founded and scaled a student volunteer program across 4 retirement residences, with ~3 volunteers per visit.','Designed and ran tech-help and scam-awareness sessions that reached about 50 residents.','Organized piano recitals, board game afternoons, meal delivery and seasonal events.']]];
+$('#revRows').innerHTML=REVS.map(([r,d,t1,t2,o,b])=>`<div class="rev-row"><div class="top"><div class="r">${r}</div><div class="dt">${d}</div><div><div class="t1">${t1}</div><div class="t2">${t2}</div></div><div class="org">${o}</div><div class="pl">+</div></div><div class="body"><div><ul>${b.map(x=>`<li>${x}</li>`).join('')}</ul></div></div></div>`).join('');
+$$('.rev-row').forEach((r,i)=>{r.onclick=()=>r.classList.toggle('open');if(i===0)r.classList.add('open')});
+
+/* ---------- contact ---------- */
+$('#copyMail').onclick=e=>{e.preventDefault();const m='mai.fujii@mail.utoronto.ca';(navigator.clipboard?navigator.clipboard.writeText(m):Promise.reject()).then(()=>toast('EMAIL COPIED ✓'),()=>toast(m))};
+(function clk(){$('#clock').textContent=new Date().toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Toronto'});setTimeout(clk,20000)})();
+
+/* ---------- scroll ---------- */
+const sheets=$$('section.sheet'),navA=$$('header nav a');
+function onScroll(){updateBuild();const h=document.documentElement;$('#bar').style.width=`calc(${h.scrollTop/(h.scrollHeight-h.clientHeight)*100}% - ${h.scrollTop/(h.scrollHeight-h.clientHeight)*34}px)`;
+  let c=sheets[0];sheets.forEach(s=>{if(s.getBoundingClientRect().top<innerHeight*.5)c=s});
+  $('#tbTitle').textContent=c.dataset.title;$('#tbSheet').textContent=c.dataset.sheet+' / 06';navA.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+c.id))}
+addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',onScroll);
+const ro=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');ro.unobserve(e.target)}}),{threshold:.12});
+$$('.reveal').forEach(e=>ro.observe(e));
+onScroll();
+</script>
+</body>
+</html>
